@@ -18,10 +18,20 @@
         var pref = localStorage.getItem('cadence_theme') || 'system';
         var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        var sbRaw = localStorage.getItem('cadence_sidebar');
+        if (sbRaw) {
+          var sb = JSON.parse(sbRaw);
+          if (sb && typeof sb.width === 'number' && sb.width >= 190 && sb.width <= 420) {
+            document.documentElement.style.setProperty('--sidebar-width', sb.width + 'px');
+          }
+          if (sb && sb.collapsed) {
+            document.documentElement.dataset.sidebar = 'collapsed';
+          }
+        }
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -50,8 +60,8 @@
       <div class="sidebar-header">
         <div class="brand-row">
           <div class="brand-identity">
-            <span class="brand-mark" aria-hidden="true"></span>
-            <div>
+            <span class="brand-mark" aria-hidden="true" title="Cadence"></span>
+            <div class="brand-text">
               <div class="brand-name">Cadence</div>
               <div id="sidebar-week-label" class="brand-sub">Week 49 · Dec 2026</div>
             </div>
@@ -61,13 +71,17 @@
               <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
               <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
             </button>
+            <button id="sidebar-collapse-btn" class="icon-btn desktop-only sidebar-collapse-btn" type="button" data-action="toggle-sidebar-collapse" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar ([)">
+              <svg class="collapse-icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="15 9 12 12 15 15"/></svg>
+              <svg class="collapse-icon-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="13 9 16 12 13 15"/></svg>
+            </button>
             <button id="sidebar-close-btn" class="icon-btn mobile-only" type="button" aria-label="Close navigation">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
         </div>
 
-        <button id="quick-gemini-btn" class="quick-import-trigger" type="button">
+        <button id="quick-gemini-btn" class="quick-import-trigger" type="button" title="Import Gemini 1:1 Notes (G)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
           <span>Import Gemini 1:1 Notes</span>
           <kbd>G</kbd>
@@ -77,42 +91,42 @@
       <nav class="sidebar-nav">
         <div class="nav-section">
           <div class="nav-section-label">Workspace</div>
-          <button id="nav-standup" class="nav-item" type="button" data-view="standup">
+          <button id="nav-standup" class="nav-item" type="button" data-view="standup" title="Daily Standup (1)">
             <span class="nav-item-left">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
-              <span>Daily Standup</span>
+              <span class="nav-label">Daily Standup</span>
             </span>
             <span id="badge-standup" class="nav-badge">0</span>
           </button>
 
-          <button id="nav-cadence" class="nav-item" type="button" data-view="cadence">
+          <button id="nav-cadence" class="nav-item" type="button" data-view="cadence" title="1:1 Agenda &amp; Cadence (2)">
             <span class="nav-item-left">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
-              <span>1:1 Agenda &amp; Cadence</span>
+              <span class="nav-label">1:1 Agenda &amp; Cadence</span>
             </span>
             <span id="badge-cadence" class="nav-badge">0</span>
           </button>
 
-          <button id="nav-followups" class="nav-item" type="button" data-view="followups">
+          <button id="nav-followups" class="nav-item" type="button" data-view="followups" title="Follow-ups Radar (3)">
             <span class="nav-item-left">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-              <span>Follow-ups Radar</span>
+              <span class="nav-label">Follow-ups Radar</span>
             </span>
             <span id="badge-followups" class="nav-badge">0</span>
           </button>
 
-          <button id="nav-reminders" class="nav-item" type="button" data-view="reminders">
+          <button id="nav-reminders" class="nav-item" type="button" data-view="reminders" title="Personal Reminders (4)">
             <span class="nav-item-left">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-              <span>Personal Reminders</span>
+              <span class="nav-label">Personal Reminders</span>
             </span>
             <span id="badge-reminders" class="nav-badge">0</span>
           </button>
 
-          <button id="nav-upward" class="nav-item" type="button" data-view="upward">
+          <button id="nav-upward" class="nav-item" type="button" data-view="upward" title="Manager &amp; Skip-Level (5)">
             <span class="nav-item-left">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><polyline points="9 10 12 7 15 10"/><line x1="12" y1="7" x2="12" y2="14"/></svg>
-              <span>Manager &amp; Skip-Level</span>
+              <span class="nav-label">Manager &amp; Skip-Level</span>
             </span>
             <span id="badge-upward" class="nav-badge">0</span>
           </button>
@@ -135,15 +149,17 @@
           <span id="sidebar-undo-label" class="sidebar-undo-label">Undo last action</span>
           <kbd>⌘Z</kbd>
         </button>
-        <button id="open-sync-btn" class="sync-status-btn" type="button">
+        <button id="open-sync-btn" class="sync-status-btn" type="button" title="Storage, Sync &amp; Settings">
           <span id="sync-dot" class="sync-dot"></span>
           <span class="sync-status-text">
             <span id="sync-status-title" class="sync-title">Saved locally</span>
             <span id="sync-status-sub" class="sync-sub">Sync &amp; backup options</span>
           </span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <svg class="sync-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
+
+      <div id="sidebar-resizer" class="sidebar-resizer desktop-only" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize · Double-click to reset"></div>
     </aside>
 
     <!-- Main Content Area -->

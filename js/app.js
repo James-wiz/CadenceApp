@@ -32,9 +32,122 @@
   };
 
   const THEME_KEY = 'cadence_theme';
+  const SIDEBAR_KEY = 'cadence_sidebar';
+  const SIDEBAR_DEFAULT_WIDTH = 268;
+  const SIDEBAR_MIN_WIDTH = 190;
+  const SIDEBAR_MAX_WIDTH = 420;
+  const SIDEBAR_COLLAPSE_THRESHOLD = 135;
+  const SIDEBAR_EXPAND_THRESHOLD = 115;
   const MAX_UNDO = 15;
   const undoStack = [];
   let lastRenderedDateISO = '';
+  let sidebarPref = { collapsed: false, width: SIDEBAR_DEFAULT_WIDTH };
+
+  function loadSidebarPref() {
+    try {
+      const raw = window.localStorage.getItem(SIDEBAR_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const width = Number(parsed && parsed.width);
+        return {
+          collapsed: Boolean(parsed && parsed.collapsed),
+          width:
+            !isNaN(width) && width >= SIDEBAR_MIN_WIDTH && width <= SIDEBAR_MAX_WIDTH
+              ? Math.round(width)
+              : SIDEBAR_DEFAULT_WIDTH
+        };
+      }
+    } catch (_) {}
+    return { collapsed: false, width: SIDEBAR_DEFAULT_WIDTH };
+  }
+
+  function applySidebarLayout(nextPref, shouldSave) {
+    sidebarPref = {
+      collapsed: Boolean(nextPref.collapsed),
+      width: Math.max(
+        SIDEBAR_MIN_WIDTH,
+        Math.min(SIDEBAR_MAX_WIDTH, Math.round(Number(nextPref.width) || SIDEBAR_DEFAULT_WIDTH))
+      )
+    };
+    if (document.documentElement) {
+      document.documentElement.dataset.sidebar = sidebarPref.collapsed ? 'collapsed' : 'expanded';
+      if (document.documentElement.style && document.documentElement.style.setProperty) {
+        document.documentElement.style.setProperty('--sidebar-width', `${sidebarPref.width}px`);
+      }
+    }
+    const collapseBtn = document.getElementById('sidebar-collapse-btn');
+    if (collapseBtn) {
+      const label = sidebarPref.collapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)';
+      collapseBtn.setAttribute('aria-label', label);
+      collapseBtn.setAttribute('aria-expanded', String(!sidebarPref.collapsed));
+      collapseBtn.setAttribute('title', label);
+    }
+    if (shouldSave) {
+      try {
+        window.localStorage.setItem(SIDEBAR_KEY, JSON.stringify(sidebarPref));
+      } catch (_) {}
+    }
+    return sidebarPref;
+  }
+
+  function toggleSidebarCollapse() {
+    return applySidebarLayout({ collapsed: !sidebarPref.collapsed, width: sidebarPref.width }, true);
+  }
+
+  function initSidebarResizer() {
+    const resizer = document.getElementById('sidebar-resizer');
+    if (!resizer || typeof resizer.addEventListener !== 'function') return;
+
+    resizer.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      if (document.body && document.body.classList) {
+        document.body.classList.add('is-resizing');
+      }
+      if (resizer.setPointerCapture) {
+        try {
+          resizer.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+
+      const onMove = (moveEv) => {
+        const x = moveEv.clientX;
+        if (!sidebarPref.collapsed && x < SIDEBAR_COLLAPSE_THRESHOLD) {
+          applySidebarLayout({ collapsed: true, width: sidebarPref.width }, false);
+        } else if (sidebarPref.collapsed && x > SIDEBAR_EXPAND_THRESHOLD) {
+          const nextW = Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, x));
+          applySidebarLayout({ collapsed: false, width: nextW }, false);
+        } else if (!sidebarPref.collapsed) {
+          const nextW = Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, x));
+          applySidebarLayout({ collapsed: false, width: nextW }, false);
+        }
+      };
+
+      const onUp = () => {
+        if (document.body && document.body.classList) {
+          document.body.classList.remove('is-resizing');
+        }
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        applySidebarLayout(sidebarPref, true);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+
+    resizer.addEventListener('dblclick', () => {
+      if (sidebarPref.collapsed) {
+        applySidebarLayout({ collapsed: false, width: SIDEBAR_DEFAULT_WIDTH }, true);
+      } else if (sidebarPref.width !== SIDEBAR_DEFAULT_WIDTH) {
+        applySidebarLayout({ collapsed: false, width: SIDEBAR_DEFAULT_WIDTH }, true);
+      } else {
+        applySidebarLayout({ collapsed: true, width: SIDEBAR_DEFAULT_WIDTH }, true);
+      }
+    });
+  }
 
   function updateUndoUI() {
     const btn = document.getElementById('sidebar-undo-btn');
@@ -488,6 +601,10 @@
         toast(next === 'dark' ? 'Dark mode enabled.' : 'Light mode enabled.');
         break;
       }
+
+      case 'toggle-sidebar-collapse':
+        toggleSidebarCollapse();
+        break;
 
       case 'set-theme': {
         const pref = actionEl.dataset.themePref || 'system';
@@ -1698,7 +1815,10 @@
     else if (e.key === '3') navigate('followups');
     else if (e.key === '4') navigate('reminders');
     else if (e.key === '5') navigate('upward');
-    else if (e.key.toLowerCase() === 'g') {
+    else if (e.key === '[') {
+      e.preventDefault();
+      toggleSidebarCollapse();
+    } else if (e.key.toLowerCase() === 'g') {
       e.preventDefault();
       window.Cadence.Modals.openGeminiModal(state, ui.view === 'report' ? ui.reportId : null);
     }
@@ -1707,6 +1827,8 @@
   function init() {
     state = window.Cadence.Storage.loadState();
     applyTheme(getThemePref());
+    applySidebarLayout(loadSidebarPref(), false);
+    initSidebarResizer();
 
     if (window.matchMedia) {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1766,7 +1888,10 @@
     toggleTheme,
     performUndo,
     getUndoCount: () => undoStack.length,
-    refreshIfDateChanged
+    refreshIfDateChanged,
+    toggleSidebarCollapse,
+    getSidebarPref: () => ({ ...sidebarPref }),
+    applySidebarLayout
   };
 
   document.addEventListener('DOMContentLoaded', init);

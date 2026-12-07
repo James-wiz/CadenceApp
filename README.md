@@ -87,6 +87,7 @@ Double-click `index.html` to open directly in any browser (`localStorage` persis
 | `4` | Personal Reminders |
 | `5` | Manager & Skip-Level |
 | `G` | Open Import Gemini 1:1 Notes modal |
+| `[` | Collapse / expand left sidebar |
 | `⌘+Enter` / `Ctrl+Enter` | Submit standup topic from Context field |
 | `⌘Z` / `Ctrl+Z` | Undo last mass or destructive action |
 | `Esc` | Close active modal |

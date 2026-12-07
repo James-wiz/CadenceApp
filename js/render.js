@@ -125,7 +125,7 @@
     if (reportsList) {
       const activeReports = state.reports.filter((r) => !r.archived);
       if (activeReports.length === 0) {
-        reportsList.innerHTML = `<div style="padding: 8px 10px; font-size: 12.5px; color: var(--ink-muted);">No direct reports yet. Click + to add your team.</div>`;
+        reportsList.innerHTML = `<div class="reports-empty-hint" style="padding: 8px 10px; font-size: 12.5px; color: var(--ink-muted);">No direct reports yet. Click + to add your team.</div>`;
       } else {
         reportsList.innerHTML = activeReports
           .map((report) => {
@@ -136,8 +136,9 @@
             const isActive = ui.view === 'report' && ui.reportId === report.id;
             const cadenceShort = report.cadence === 'biweekly' ? 'Biweekly' : 'Weekly';
             const dayShort = report.meetingDay ? ` · ${report.meetingDay.slice(0, 3)}` : '';
+            const tooltip = `${report.name} · ${cadenceShort}${dayShort}${openCount > 0 ? ` (${openCount} open)` : ''}`;
             return `
-              <button type="button" class="nav-item report-nav-item ${isActive ? 'is-active' : ''}" data-action="open-report" data-report-id="${Utils.escapeHtml(report.id)}">
+              <button type="button" class="nav-item report-nav-item ${isActive ? 'is-active' : ''}" data-action="open-report" data-report-id="${Utils.escapeHtml(report.id)}" title="${Utils.escapeHtml(tooltip)}">
                 <span class="nav-item-left">
                   ${avatarHtml(report, 'avatar-sm')}
                   <span class="report-nav-meta">
@@ -173,11 +174,13 @@
     const dot = document.getElementById('sync-dot');
     const title = document.getElementById('sync-status-title');
     const sub = document.getElementById('sync-status-sub');
+    const btn = document.getElementById('open-sync-btn');
     if (dot) {
       dot.className = 'sync-dot' + (status.mode === 'file' ? ' is-file' : status.mode === 'warn' ? ' is-warn' : '');
     }
     if (title) title.textContent = status.title;
     if (sub) sub.textContent = status.sub;
+    if (btn) btn.title = `${status.title} — ${status.sub}`;
   }
 
   // =========================================================================
