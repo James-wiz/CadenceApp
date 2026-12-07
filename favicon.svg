@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="spruce" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#25735A"/>
+      <stop offset="100%" stop-color="#144335"/>
+    </linearGradient>
+  </defs>
+  <!-- Crisp solid squircle badge -->
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="url(#spruce)"/>
+  <!-- Subtle inner highlight ring (stays crisp on both light and dark browser tab bars) -->
+  <rect x="2.25" y="2.25" width="59.5" height="59.5" rx="14.75" fill="none" stroke="#64C4A4" stroke-opacity="0.28" stroke-width="1.5"/>
+  <!-- Bold geometric 'C' arc centered at (30.5, 32), r=16, opening +-48deg -->
+  <path
+    d="M 41.2 20.1 A 16 16 0 1 0 41.2 43.9"
+    fill="none"
+    stroke="#FAF7F0"
+    stroke-width="8.4"
+    stroke-linecap="round"
+  />
+  <!-- Warm amber-gold cadence beat dot nestled in the opening -->
+  <circle cx="45.8" cy="32" r="5.3" fill="#F2AB3C"/>
+</svg>
