@@ -191,6 +191,7 @@ p {
 
 .mobile-header,
 .mobile-only,
+.icon-btn.mobile-only,
 .sidebar-backdrop {
   display: none;
 }
@@ -1903,7 +1904,8 @@ p {
     gap: 8px;
   }
 
-  .mobile-only {
+  .mobile-only,
+  .icon-btn.mobile-only {
     display: inline-flex;
   }
 
