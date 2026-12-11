@@ -61,11 +61,6 @@
       const jiraMatch = path.match(/\/browse\/([A-Z][A-Z0-9]+-\d+)/i);
       if (lowerHost.endsWith('.atlassian.net') && jiraMatch) return `Jira ${jiraMatch[1].toUpperCase()}`;
 
-      const bugMatch = path.match(/\/issues\/(\d+)/i);
-      if ((lowerHost === 'b.corp.google.com' || lowerHost === 'issuetracker.google.com') && bugMatch) {
-        return `Bug #${bugMatch[1]}`;
-      }
-
       if (lowerHost === 'github.com') {
         const prMatch = path.match(/^\/[^/]+\/([^/]+)\/pull\/(\d+)/i);
         if (prMatch) return `${prMatch[1]} PR #${prMatch[2]}`;

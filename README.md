@@ -11,7 +11,7 @@ A lightweight, local-first **workplace productivity and meeting-management tool*
 ### Daily Standup
 - **Title + Multi-Line Context**: Capture a concise topic title alongside an optional multi-line context area for talking points, ticket numbers, and links (`⌘+Enter` / `Ctrl+Enter` to submit from context).
 - **Day-Targeted Scheduling**: Queue topics for **Today**, **Tomorrow**, or any specific future calendar date. Future items live in **Scheduled for Upcoming Standups** and automatically roll into **To Flag Today** on the scheduled morning; missed items carry forward automatically with a `Carried from …` badge.
-- **Smart Shortened Hyperlinks**: URLs pasted into context or notes render as clickable inline link chips opening in a new tab—with smart shortening for Google Docs/Sheets/Slides/Drive, Zendesk, Jira, Buganizer, Linear, GitHub PRs/Issues, Slack threads, Markdown `[Label](url)` links, and long URLs (hover to inspect the full URL).
+- **Smart Shortened Hyperlinks**: URLs pasted into context or notes render as clickable inline link chips opening in a new tab—with smart shortening for Google Docs/Sheets/Slides/Drive, Zendesk, Jira, Linear, GitHub PRs/Issues, Slack threads, Markdown `[Label](url)` links, and long URLs (hover to inspect the full URL).
 - **Live Call Workflow**: Tag items (`Flag`, `Blocker`, `Announcement`, `Question`), assign to a specific report or the whole team, pin urgent callouts, check items off live, copy a formatted Markdown brief (`Copy Brief`), archive raised items while rolling open items forward (`Wrap Up`), or **Promote (`↗`)** any topic straight into a 1:1 follow-up or Whole Team agenda item.
 
 ### 1:1 Agenda & Cadence
