@@ -65,8 +65,9 @@ Cadence requires **no build step, no Node/npm install, and no database**.
 
 ### Option 1: Local Server (Recommended — enables Local JSON File Auto-Sync)
 ```bash
-cd /Users/jameslopes/projects/cadence
-bash start.sh
+git clone git@github.com:James-wiz/CadenceApp.git
+cd CadenceApp/
+bash start.sh &
 ```
 Opens [http://localhost:8765](http://localhost:8765) in your browser and automatically pulls the latest updates from GitHub (`main`) before starting when your working tree is clean. If Cadence is already running on port `8765`, `start.sh` still pulls updates and opens the existing session without error.
 - Restart server: `bash start.sh --restart`
