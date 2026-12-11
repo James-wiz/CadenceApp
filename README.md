@@ -68,8 +68,9 @@ Cadence requires **no build step, no Node/npm install, and no database**.
 cd /Users/jameslopes/projects/cadence
 bash start.sh
 ```
-Opens [http://localhost:8765](http://localhost:8765) in your browser. If Cadence is already running on port `8765`, `start.sh` opens the existing session without error.
+Opens [http://localhost:8765](http://localhost:8765) in your browser and automatically pulls the latest updates from GitHub (`main`) before starting when your working tree is clean. If Cadence is already running on port `8765`, `start.sh` still pulls updates and opens the existing session without error.
 - Restart server: `bash start.sh --restart`
+- Skip auto-update: `bash start.sh --no-update`
 - Custom port: `bash start.sh 8766`
 
 ### Option 2: Direct File Open
