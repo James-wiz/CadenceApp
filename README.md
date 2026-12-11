@@ -21,6 +21,7 @@ A lightweight, local-first **workplace productivity and meeting-management tool*
 
 ### Per-Report 1:1 Workspaces & Gemini Summary Importer
 - **Dedicated 1:1 Workspace per Direct Report**: Manage your team roster in the sidebar with weekly/biweekly cadences and open follow-up badges. Each report's workspace surfaces **Follow-ups from Prior Weeks** at the top, auto-assembles **This Week's 1:1 Agenda**, and preserves a chronological **Past 1:1 Notes & Gemini Archive**.
+- **Export 1:1 Doc (with Past Check-ins)**: Preview and export any direct report's (or upward Manager/Skip-Level) 1:1 doc—including current agenda items, open/completed follow-ups, past check-ins, and optional raw Gemini notes—by copying formatted rich text straight into Google Docs, downloading `.md` or `.doc` (Word/Google Docs), or printing / saving as PDF.
 - **Smart Gemini Summary Importer (`G`)**: Paste Google Meet *"Notes by Gemini"* or bulleted *"Suggested next steps"*—the client-side parser extracts action items, strips timestamps, detects meeting dates and due hints, infers ownership (`Me` / `Report` / `Shared`), and lets you review/edit before saving to the report's carry-over queue and archive.
 - **Follow-ups Radar**: Cross-team bird's-eye view of every open prior-week commitment, filterable by **Prior Weeks**, **My Commitments**, **Waiting on Report**, **Priority**, **Completed**, or person.
 
@@ -30,7 +31,7 @@ A lightweight, local-first **workplace productivity and meeting-management tool*
 
 ### Manager & Skip-Level (Upward 1:1s)
 - **Dedicated Upward Prep**: Track topics for both your own **Manager 1:1** and **Skip-Level** meetings with your director, with customizable names and cadences.
-- **Upward Topic Categories**: Classify items as `Decision / Ask`, `Blocker / Escalation`, `Team Win / Update`, `Strategy / Alignment`, `Career / Feedback`, or `Discussion`, swap topics between Manager 1:1 and Skip-Level in one click (`⇄`), copy a Markdown agenda, and log discussed topics to history.
+- **Upward Topic Categories**: Classify items as `Decision / Ask`, `Blocker / Escalation`, `Team Win / Update`, `Strategy / Alignment`, `Career / Feedback`, or `Discussion`, swap topics between Manager 1:1 and Skip-Level in one click (`⇄`), export a full 1:1 doc including past check-ins, and log discussed topics to history.
 
 ### Reliability, Themes & Zero-Database Persistence
 - **Local-First Storage & Auto-Sync**: Saves immediately to browser `localStorage`, supports one-click **Local JSON File Auto-Sync** via the browser File System Access API (ideal for saving into a Google Drive or iCloud folder), plus portable JSON backup/restore.

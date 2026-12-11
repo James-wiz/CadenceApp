@@ -3,6 +3,7 @@
 
   let activeModal = null;
   let geminiDraft = null;
+  let exportDraft = null;
 
   function closeModal() {
     const root = document.getElementById('modal-root');
@@ -12,14 +13,16 @@
     root.innerHTML = '';
     activeModal = null;
     geminiDraft = null;
+    exportDraft = null;
   }
 
   function openDialog(html, wide) {
     const root = document.getElementById('modal-root');
     if (!root) return;
+    const sizeClass = wide === 'export' ? 'modal-wide modal-export' : wide ? 'modal-wide' : '';
     root.innerHTML = `
       <div class="modal-overlay" data-action="close-modal"></div>
-      <div class="modal-dialog ${wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true">
+      <div class="modal-dialog ${sizeClass}" role="dialog" aria-modal="true">
         ${html}
       </div>
     `;
@@ -844,6 +847,306 @@
     openDialog(html, false);
   }
 
+  // =========================================================================
+  // 7. EXPORT 1:1 DOC MODAL (REPORT & UPWARD 1:1s + PAST CHECK-INS)
+  // =========================================================================
+
+  function openExportDocModal(state, config) {
+    const cfg = config || {};
+    const mode = cfg.mode === 'upward' ? 'upward' : 'report';
+
+    if (mode === 'report') {
+      const activeReports = (state.reports || []).filter((r) => !r.archived);
+      if (activeReports.length === 0) {
+        window.Cadence.App.toast('Add at least one direct report before exporting a 1:1 doc.');
+        return;
+      }
+      const chosenId =
+        cfg.reportId && activeReports.some((r) => r.id === cfg.reportId)
+          ? cfg.reportId
+          : activeReports[0].id;
+
+      exportDraft = {
+        mode: 'report',
+        reportId: chosenId,
+        audience: 'all',
+        includeCurrent: true,
+        includeCompleted: false,
+        historyRange: 'all',
+        historySort: 'newest',
+        includeRawNotes: false,
+        previewTab: 'formatted'
+      };
+    } else {
+      exportDraft = {
+        mode: 'upward',
+        reportId: null,
+        audience: cfg.audience || 'all',
+        includeCurrent: true,
+        includeCompleted: false,
+        historyRange: 'all',
+        historySort: 'newest',
+        includeRawNotes: false,
+        previewTab: 'formatted'
+      };
+    }
+
+    activeModal = 'export-doc';
+    renderExportDocModal(state, false);
+  }
+
+  function buildCurrentExportDoc(state) {
+    if (!exportDraft) return null;
+    const Exporter = window.Cadence.Exporter;
+    if (exportDraft.mode === 'upward') {
+      return Exporter.buildUpwardDocument(state, exportDraft);
+    }
+    return Exporter.buildReportDocument(state, exportDraft);
+  }
+
+  function renderExportDocModal(state, preserveScroll) {
+    if (!exportDraft) return;
+    const Utils = window.Cadence.Utils;
+    const Exporter = window.Cadence.Exporter;
+    const ICONS = window.Cadence.Render.ICONS;
+    const doc = buildCurrentExportDoc(state);
+    if (!doc) return;
+
+    const activeReports = (state.reports || []).filter((r) => !r.archived);
+    const up = state.upward || { managerName: 'My Manager', directorName: 'My Director' };
+    const managerLabel = up.managerName || 'My Manager';
+    const directorLabel = up.directorName || 'My Director';
+
+    const selectorHtml =
+      exportDraft.mode === 'report'
+        ? `<div class="field">
+            <label for="export-report-select">Direct Report</label>
+            <select id="export-report-select" class="select" data-export-input="reportId">
+              ${activeReports
+                .map(
+                  (r) =>
+                    `<option value="${Utils.escapeHtml(r.id)}" ${r.id === exportDraft.reportId ? 'selected' : ''}>${Utils.escapeHtml(
+                      r.name
+                    )}</option>`
+                )
+                .join('')}
+            </select>
+          </div>`
+        : `<div class="field">
+            <label for="export-audience-select">1:1 Audience</label>
+            <select id="export-audience-select" class="select" data-export-input="audience">
+              <option value="all" ${exportDraft.audience === 'all' ? 'selected' : ''}>All Upward (${Utils.escapeHtml(managerLabel)} &amp; ${Utils.escapeHtml(directorLabel)})</option>
+              <option value="manager" ${exportDraft.audience === 'manager' ? 'selected' : ''}>Manager 1:1 · ${Utils.escapeHtml(managerLabel)}</option>
+              <option value="skip" ${exportDraft.audience === 'skip' ? 'selected' : ''}>Skip-Level · ${Utils.escapeHtml(directorLabel)}</option>
+            </select>
+          </div>`;
+
+    const pastDisabled = exportDraft.historyRange === '0';
+    const rawDisabled = pastDisabled || doc.stats.rawNotesCount === 0;
+
+    const statsSummary =
+      exportDraft.mode === 'report'
+        ? `${doc.stats.openFollowUps} open follow-up${doc.stats.openFollowUps === 1 ? '' : 's'} · ${doc.stats.agendaItems} agenda · ${doc.stats.pastCheckIns} past check-in${doc.stats.pastCheckIns === 1 ? '' : 's'}${
+            doc.stats.completedFollowUps > 0 ? ` · ${doc.stats.completedFollowUps} completed` : ''
+          }`
+        : `${doc.stats.openTopics} open topic${doc.stats.openTopics === 1 ? '' : 's'} · ${doc.stats.pastCheckIns} past check-in${doc.stats.pastCheckIns === 1 ? '' : 's'}${
+            doc.stats.discussedTopics > 0 ? ` · ${doc.stats.discussedTopics} discussed` : ''
+          }`;
+
+    const previewContentHtml =
+      exportDraft.previewTab === 'markdown'
+        ? `<pre class="export-doc-markdown">${Utils.escapeHtml(Exporter.toMarkdown(doc))}</pre>`
+        : `<div class="export-doc-paper">${Exporter.toRichHtml(doc)}</div>`;
+
+    const html = `
+      <div class="modal-header">
+        <div>
+          <h2>Export 1:1 Doc</h2>
+          <p>Preview and export current agenda items, follow-ups, and past check-ins to Google Docs, Word, Markdown, or PDF.</p>
+        </div>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body export-modal-body">
+        <div class="export-options-panel">
+          <div class="export-select-grid">
+            ${selectorHtml}
+            <div class="field">
+              <label for="export-range-select">Past Check-ins</label>
+              <select id="export-range-select" class="select" data-export-input="historyRange">
+                <option value="all" ${exportDraft.historyRange === 'all' ? 'selected' : ''}>All past check-ins (${doc.stats.totalPastAvailable})</option>
+                <option value="4" ${exportDraft.historyRange === '4' ? 'selected' : ''}>Last 4 check-ins</option>
+                <option value="8" ${exportDraft.historyRange === '8' ? 'selected' : ''}>Last 8 check-ins</option>
+                <option value="30d" ${exportDraft.historyRange === '30d' ? 'selected' : ''}>Last 30 days</option>
+                <option value="90d" ${exportDraft.historyRange === '90d' ? 'selected' : ''}>Last 90 days</option>
+                <option value="0" ${exportDraft.historyRange === '0' ? 'selected' : ''}>Current only (no past)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="export-sort-select">Check-in Order</label>
+              <select id="export-sort-select" class="select" data-export-input="historySort" ${pastDisabled ? 'disabled' : ''}>
+                <option value="newest" ${exportDraft.historySort === 'newest' ? 'selected' : ''}>Newest first</option>
+                <option value="oldest" ${exportDraft.historySort === 'oldest' ? 'selected' : ''}>Oldest first (chronological)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="export-toggles-row">
+            <label class="export-toggle-pill ${exportDraft.includeCurrent ? 'is-selected' : ''}">
+              <input type="checkbox" data-export-input="includeCurrent" ${exportDraft.includeCurrent ? 'checked' : ''} />
+              <span>${exportDraft.mode === 'report' ? 'Current agenda &amp; open follow-ups' : 'Current open topics'}</span>
+            </label>
+
+            <label class="export-toggle-pill ${exportDraft.includeCompleted ? 'is-selected' : ''}">
+              <input type="checkbox" data-export-input="includeCompleted" ${exportDraft.includeCompleted ? 'checked' : ''} />
+              <span>${
+                exportDraft.mode === 'report'
+                  ? `Completed follow-ups (${doc.stats.totalCompletedAvailable})`
+                  : `Discussed this meeting (${doc.stats.totalDiscussedAvailable})`
+              }</span>
+            </label>
+
+            ${
+              exportDraft.mode === 'report'
+                ? `<label class="export-toggle-pill ${exportDraft.includeRawNotes && !rawDisabled ? 'is-selected' : ''} ${rawDisabled ? 'is-disabled' : ''}">
+                    <input type="checkbox" data-export-input="includeRawNotes" ${exportDraft.includeRawNotes && !rawDisabled ? 'checked' : ''} ${rawDisabled ? 'disabled' : ''} />
+                    <span>Raw pasted Gemini notes (${doc.stats.rawNotesCount})</span>
+                  </label>`
+                : ''
+            }
+          </div>
+        </div>
+
+        <div class="export-preview-section">
+          <div class="export-preview-bar">
+            <span class="export-preview-stats">${Utils.escapeHtml(statsSummary)}</span>
+            <div class="segmented" role="tablist" aria-label="Document preview format">
+              <button type="button" class="segmented-btn ${exportDraft.previewTab === 'formatted' ? 'is-active' : ''}" data-export-action="set-tab" data-tab="formatted">Formatted Doc</button>
+              <button type="button" class="segmented-btn ${exportDraft.previewTab === 'markdown' ? 'is-active' : ''}" data-export-action="set-tab" data-tab="markdown">Markdown</button>
+            </div>
+          </div>
+          <div id="export-preview-scroll" class="export-preview-scroll">
+            ${previewContentHtml}
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer export-modal-footer">
+        <div class="export-footer-group">
+          <button type="button" class="btn btn-secondary btn-sm" data-export-action="download-md" title="Download as Markdown (.md)">
+            ${ICONS.download}
+            <span>.md</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-action="download-doc" title="Download Word / Google Docs-compatible .doc file">
+            ${ICONS.download}
+            <span>.doc</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-action="print-pdf" title="Open Print dialog to print or Save as PDF">
+            ${ICONS.printer}
+            <span>Print / PDF</span>
+          </button>
+        </div>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary btn-sm" data-export-action="copy-md" title="Copy raw Markdown to clipboard">
+            ${ICONS.copy}
+            <span>Copy Markdown</span>
+          </button>
+          <button id="export-copy-gdocs-btn" type="button" class="btn btn-primary btn-sm" data-export-action="copy-rich" title="Copy formatted rich text to paste directly into Google Docs or Word">
+            ${ICONS.copy}
+            <span>Copy for Google Docs</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    const existing = document.querySelector('#modal-root .modal-dialog');
+    if (existing && activeModal === 'export-doc') {
+      const prevScrollEl = document.getElementById('export-preview-scroll');
+      const prevScrollTop = preserveScroll && prevScrollEl ? prevScrollEl.scrollTop : 0;
+      existing.innerHTML = html;
+      const nextScrollEl = document.getElementById('export-preview-scroll');
+      if (preserveScroll && nextScrollEl) nextScrollEl.scrollTop = prevScrollTop;
+    } else {
+      openDialog(html, 'export');
+    }
+  }
+
+  function handleExportDocEvent(e, state) {
+    if (!exportDraft || activeModal !== 'export-doc') return false;
+    const Exporter = window.Cadence.Exporter;
+
+    const actionEl = e.target.closest('[data-export-action]');
+    if (actionEl && e.type === 'click') {
+      const act = actionEl.dataset.exportAction;
+      if (act === 'set-tab') {
+        const tab = actionEl.dataset.tab === 'markdown' ? 'markdown' : 'formatted';
+        if (exportDraft.previewTab !== tab) {
+          exportDraft.previewTab = tab;
+          renderExportDocModal(state, false);
+        }
+        return true;
+      }
+
+      const doc = buildCurrentExportDoc(state);
+      if (!doc) return true;
+
+      if (act === 'copy-rich') {
+        Exporter.copyForGoogleDocs(doc)
+          .then((mode) => {
+            if (mode === 'rich') {
+              window.Cadence.App.toast('Copied formatted 1:1 doc — paste directly into Google Docs (⌘V).');
+            } else {
+              window.Cadence.App.toast('Copied 1:1 doc to clipboard.');
+            }
+          })
+          .catch(() => window.Cadence.App.toast('Could not copy to clipboard.'));
+        return true;
+      }
+      if (act === 'copy-md') {
+        Exporter.copyMarkdown(doc)
+          .then(() => window.Cadence.App.toast('Copied 1:1 doc as Markdown.'))
+          .catch(() => window.Cadence.App.toast('Could not copy to clipboard.'));
+        return true;
+      }
+      if (act === 'download-md') {
+        Exporter.downloadMarkdown(doc);
+        window.Cadence.App.toast(`Downloaded ${doc.fileBase}.md`);
+        return true;
+      }
+      if (act === 'download-doc') {
+        Exporter.downloadWordDoc(doc);
+        window.Cadence.App.toast(`Downloaded ${doc.fileBase}.doc (ready for Google Docs or Word).`);
+        return true;
+      }
+      if (act === 'print-pdf') {
+        const ok = Exporter.printDocument(doc);
+        if (ok) {
+          window.Cadence.App.toast('Opened print dialog — choose “Save as PDF” to export.');
+        } else {
+          window.Cadence.App.toast('Could not open print dialog (check popup blocker).');
+        }
+        return true;
+      }
+    }
+
+    const inputEl = e.target.closest('[data-export-input]');
+    if (inputEl && e.type === 'change') {
+      const field = inputEl.dataset.exportInput;
+      if (field === 'reportId' || field === 'audience' || field === 'historyRange' || field === 'historySort') {
+        exportDraft[field] = inputEl.value;
+        renderExportDocModal(state, field !== 'reportId' && field !== 'audience');
+        return true;
+      }
+      if (field === 'includeCurrent' || field === 'includeCompleted' || field === 'includeRawNotes') {
+        exportDraft[field] = Boolean(inputEl.checked);
+        renderExportDocModal(state, true);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   window.Cadence.Modals = {
     closeModal,
     openGeminiModal,
@@ -852,7 +1155,9 @@
     openPromoteStandupModal,
     openSyncModal,
     openUpwardSettingsModal,
+    openExportDocModal,
     handleGeminiEvent,
+    handleExportDocEvent,
     isOpen: () => Boolean(activeModal)
   };
 })();

@@ -479,46 +479,6 @@
       .catch(() => toast('Could not copy to clipboard.'));
   }
 
-  function copyReportAgenda(reportId) {
-    const Utils = window.Cadence.Utils;
-    const report = state.reports.find((r) => r.id === reportId);
-    if (!report) return;
-    const wk = Utils.getISOWeekInfo(new Date());
-
-    const openFollowUps = state.followUps.filter((f) => f.reportId === report.id && !f.done);
-    const dueCadence = state.cadenceItems.filter((item) => {
-      if (item.archived || !item.active) return false;
-      const targeted = item.scope === 'team' || (item.targetReportIds || []).includes(report.id);
-      return targeted && Utils.isCadenceDueInWeek(item, wk);
-    });
-
-    const lines = [`# 1:1 Agenda — ${report.name} (${Utils.formatFullDate(new Date())})`];
-    lines.push('', '## Follow-ups from Prior Weeks');
-    if (openFollowUps.length) {
-      openFollowUps.forEach((fu) => {
-        const owner = fu.owner === 'me' ? 'Me' : fu.owner === 'both' ? 'Shared' : report.name.split(/\s+/)[0];
-        lines.push(`- [ ] ${fu.text} (${owner} · from ${Utils.formatShortDate(fu.originDate)})`);
-      });
-    } else {
-      lines.push('- None open');
-    }
-
-    lines.push('', `## Standing Check-ins & Agenda (W${wk.week})`);
-    if (dueCadence.length) {
-      dueCadence.forEach((c) => {
-        const key = Utils.completionKey(c, report.id, wk.key);
-        const mark = state.cadenceCompletions[key] ? 'x' : ' ';
-        lines.push(`- [${mark}] ${c.title}${c.notes ? ` — ${c.notes}` : ''}`);
-      });
-    } else {
-      lines.push('- None scheduled');
-    }
-
-    Utils.copyText(lines.join('\n'))
-      .then(() => toast(`Copied ${report.name.split(/\s+/)[0]}’s 1:1 agenda to clipboard.`))
-      .catch(() => toast('Could not copy to clipboard.'));
-  }
-
   function copyRemindersList() {
     const Utils = window.Cadence.Utils;
     const open = (state.reminders || []).filter((r) => !r.done);
@@ -534,44 +494,13 @@
       .catch(() => toast('Could not copy to clipboard.'));
   }
 
-  function copyUpwardAgenda() {
-    const Utils = window.Cadence.Utils;
-    const up = state.upward || { managerName: 'My Manager', directorName: 'My Director', items: [] };
-    const tab = ui.upwardTab || 'all';
-    const open = (up.items || []).filter((i) => !i.done && (tab === 'all' || i.audience === tab));
-    if (open.length === 0) return;
-
-    const title =
-      tab === 'manager'
-        ? `1:1 Agenda — ${up.managerName || 'My Manager'}`
-        : tab === 'skip'
-        ? `Skip-Level Agenda — ${up.directorName || 'My Director'}`
-        : 'Manager & Skip-Level Agenda';
-
-    const lines = [`# ${title} (${Utils.formatFullDate(new Date())})`, ''];
-    const cats = window.Cadence.Render.UPWARD_CATEGORIES || {};
-    open.forEach((i) => {
-      const cat = (cats[i.category] || { label: 'Topic' }).label;
-      const who =
-        tab === 'all'
-          ? `[${i.audience === 'skip' ? `Skip: ${up.directorName || 'My Director'}` : `1:1: ${up.managerName || 'My Manager'}`}] `
-          : '';
-      const prio = i.priority ? '★ ' : '';
-      lines.push(`- [ ] ${prio}${who}[${cat}] ${i.text}`);
-      if (i.notes) lines.push(`  - ${i.notes}`);
-    });
-
-    Utils.copyText(lines.join('\n'))
-      .then(() => toast('Copied upward 1:1 agenda to clipboard.'))
-      .catch(() => toast('Could not copy to clipboard.'));
-  }
-
   // =========================================================================
   // GLOBAL CLICK & FORM EVENT DELEGATION
   // =========================================================================
 
   function handleClick(e) {
     if (window.Cadence.Modals.handleGeminiEvent(e, state)) return;
+    if (window.Cadence.Modals.handleExportDocEvent(e, state)) return;
 
     const Utils = window.Cadence.Utils;
 
@@ -1186,8 +1115,11 @@
         render();
         break;
 
-      case 'copy-upward-agenda':
-        copyUpwardAgenda();
+      case 'open-export-upward-modal':
+        window.Cadence.Modals.openExportDocModal(state, {
+          mode: 'upward',
+          audience: ui.upwardTab || 'all'
+        });
         break;
 
       case 'open-upward-settings':
@@ -1195,8 +1127,11 @@
         break;
 
       // Report 1:1 Actions
-      case 'copy-report-agenda':
-        copyReportAgenda(actionEl.dataset.reportId);
+      case 'open-export-doc-modal':
+        window.Cadence.Modals.openExportDocModal(state, {
+          mode: 'report',
+          reportId: actionEl.dataset.reportId || ui.reportId
+        });
         break;
 
       case 'log-report-session': {
@@ -1309,6 +1244,7 @@
 
   function handleChange(e) {
     if (window.Cadence.Modals.handleGeminiEvent(e, state)) return;
+    if (window.Cadence.Modals.handleExportDocEvent(e, state)) return;
 
     const target = e.target;
 
