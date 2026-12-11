@@ -10,116 +10,80 @@
     { bg: 'hsl(46, 58%, 88%)', fg: 'hsl(38, 66%, 26%)' }
   ];
 
+  const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const GOOGLE_DOC_LABELS = [
+    [/^\/document\b/i, 'Google Doc'],
+    [/^\/spreadsheets\b/i, 'Google Sheet'],
+    [/^\/presentation\b/i, 'Google Slides'],
+    [/^\/forms\b/i, 'Google Form']
+  ];
+  const HOST_LABELS = {
+    'drive.google.com': 'Google Drive',
+    'calendar.google.com': 'Google Calendar',
+    'mail.google.com': 'Gmail'
+  };
+
   function uid(prefix) {
-    const rand = Math.random().toString(36).slice(2, 8);
-    return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + rand;
+    return `${prefix || 'id'}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   }
 
   function escapeHtml(str) {
-    if (str == null) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    return str == null ? '' : String(str).replace(/[&<>"']/g, (ch) => HTML_ESC[ch]);
   }
 
   function shortenUrl(rawHref) {
-    try {
-      let host = '';
-      let path = '';
-      if (typeof URL === 'function') {
-        const u = new URL(rawHref);
-        host = u.hostname;
-        path = u.pathname || '';
-      } else {
-        const m = String(rawHref || '').match(/^https?:\/\/([^/?#:]+)(?::\d+)?([^?#]*)/i);
-        if (!m) throw new Error('Not a URL');
-        host = m[1];
-        path = m[2] || '';
-      }
-      host = host.replace(/^www\./i, '');
-      path = path.replace(/\/+$/, '');
-      const lowerHost = host.toLowerCase();
-
-      // Workplace & productivity service shortcuts
-      if (lowerHost === 'docs.google.com') {
-        if (/^\/document\b/i.test(path)) return 'Google Doc';
-        if (/^\/spreadsheets\b/i.test(path)) return 'Google Sheet';
-        if (/^\/presentation\b/i.test(path)) return 'Google Slides';
-        if (/^\/forms\b/i.test(path)) return 'Google Form';
-      }
-      if (lowerHost === 'drive.google.com') return 'Google Drive';
-      if (lowerHost === 'calendar.google.com') return 'Google Calendar';
-      if (lowerHost === 'mail.google.com') return 'Gmail';
-      if (lowerHost === 'meet.google.com' && path.length > 1) return `${host}${path}`;
-
-      const zdMatch = path.match(/\/tickets\/(\d+)/i);
-      if (lowerHost.endsWith('.zendesk.com') && zdMatch) return `Zendesk #${zdMatch[1]}`;
-
-      const jiraMatch = path.match(/\/browse\/([A-Z][A-Z0-9]+-\d+)/i);
-      if (lowerHost.endsWith('.atlassian.net') && jiraMatch) return `Jira ${jiraMatch[1].toUpperCase()}`;
-
-      if (lowerHost === 'github.com') {
-        const prMatch = path.match(/^\/[^/]+\/([^/]+)\/pull\/(\d+)/i);
-        if (prMatch) return `${prMatch[1]} PR #${prMatch[2]}`;
-        const issueMatch = path.match(/^\/[^/]+\/([^/]+)\/issues\/(\d+)/i);
-        if (issueMatch) return `${issueMatch[1]} #${issueMatch[2]}`;
-      }
-
-      if (lowerHost === 'linear.app') {
-        const linMatch = path.match(/\/issue\/([A-Z0-9]+-\d+)/i);
-        if (linMatch) return `Linear ${linMatch[1].toUpperCase()}`;
-      }
-
-      if (lowerHost.endsWith('.slack.com') && /^\/archives\//i.test(path)) {
-        return 'Slack thread';
-      }
-
-      // Generic clean shortening: drop query/hash and compact long paths
-      if (!path) return host;
-      const combined = host + path;
-      if (combined.length <= 36) return combined;
-
-      const segments = path.split('/').filter(Boolean);
-      const last = segments[segments.length - 1] || '';
-      const prefix = segments.length > 1 ? `${host}/…/` : `${host}/`;
-      const budget = Math.max(10, 38 - prefix.length);
-      const clippedLast = last.length > budget ? last.slice(0, budget - 1) + '…' : last;
-      return prefix + clippedLast;
-    } catch (_) {
+    const parsed = String(rawHref || '').match(/^https?:\/\/([^/?#:]+)(?::\d+)?([^?#]*)/i);
+    if (!parsed) {
       const cleaned = String(rawHref || '').replace(/^https?:\/\/(?:www\.)?/i, '');
       return cleaned.length > 36 ? cleaned.slice(0, 35) + '…' : cleaned;
     }
+    const host = parsed[1].replace(/^www\./i, '');
+    const path = (parsed[2] || '').replace(/\/+$/, '');
+    const lower = host.toLowerCase();
+
+    if (lower === 'docs.google.com') {
+      const hit = GOOGLE_DOC_LABELS.find(([re]) => re.test(path));
+      if (hit) return hit[1];
+    }
+    if (HOST_LABELS[lower]) return HOST_LABELS[lower];
+    if (lower === 'meet.google.com' && path.length > 1) return `${host}${path}`;
+
+    let m;
+    if (lower.endsWith('.zendesk.com') && (m = path.match(/\/tickets\/(\d+)/i))) return `Zendesk #${m[1]}`;
+    if (lower.endsWith('.atlassian.net') && (m = path.match(/\/browse\/([A-Z][A-Z0-9]+-\d+)/i))) {
+      return `Jira ${m[1].toUpperCase()}`;
+    }
+    if (lower === 'github.com') {
+      if ((m = path.match(/^\/[^/]+\/([^/]+)\/pull\/(\d+)/i))) return `${m[1]} PR #${m[2]}`;
+      if ((m = path.match(/^\/[^/]+\/([^/]+)\/issues\/(\d+)/i))) return `${m[1]} #${m[2]}`;
+    }
+    if (lower === 'linear.app' && (m = path.match(/\/issue\/([A-Z0-9]+-\d+)/i))) return `Linear ${m[1].toUpperCase()}`;
+    if (lower.endsWith('.slack.com') && /^\/archives\//i.test(path)) return 'Slack thread';
+
+    if (!path) return host;
+    const combined = host + path;
+    if (combined.length <= 36) return combined;
+
+    const segments = path.split('/').filter(Boolean);
+    const last = segments[segments.length - 1] || '';
+    const prefix = segments.length > 1 ? `${host}/…/` : `${host}/`;
+    const budget = Math.max(10, 38 - prefix.length);
+    return prefix + (last.length > budget ? last.slice(0, budget - 1) + '…' : last);
   }
 
   function trimTrailingUrlPunct(url) {
     let trimmed = url;
     let suffix = '';
+    const unbalanced = (s, open, close) => (s.match(close) || []).length > (s.match(open) || []).length;
     while (trimmed.length > 0) {
       const last = trimmed[trimmed.length - 1];
-      if (/[.,;:!?'"`]/.test(last)) {
+      if (
+        /[.,;:!?'"`]/.test(last) ||
+        (last === ')' && unbalanced(trimmed, /\(/g, /\)/g)) ||
+        (last === ']' && unbalanced(trimmed, /\[/g, /\]/g))
+      ) {
         suffix = last + suffix;
         trimmed = trimmed.slice(0, -1);
-      } else if (last === ')') {
-        const opens = (trimmed.match(/\(/g) || []).length;
-        const closes = (trimmed.match(/\)/g) || []).length;
-        if (closes > opens) {
-          suffix = last + suffix;
-          trimmed = trimmed.slice(0, -1);
-        } else {
-          break;
-        }
-      } else if (last === ']') {
-        const opens = (trimmed.match(/\[/g) || []).length;
-        const closes = (trimmed.match(/\]/g) || []).length;
-        if (closes > opens) {
-          suffix = last + suffix;
-          trimmed = trimmed.slice(0, -1);
-        } else {
-          break;
-        }
       } else {
         break;
       }
@@ -127,56 +91,52 @@
     return { url: trimmed, suffix };
   }
 
-  function linkifyText(str) {
+  function linkifyText(str, options) {
     if (str == null || str === '') return '';
+    const opts = options || {};
     const text = String(str);
-    // Match either Markdown [Label](https://...) or bare https:// / http:// / www. URLs
+    const linkAttrs = opts.linkStyle
+      ? `style="${opts.linkStyle}"`
+      : 'class="inline-link"';
+    const esc = (chunk) => {
+      const safe = escapeHtml(chunk);
+      return opts.preserveBreaks ? safe.replace(/\r?\n/g, '<br>') : safe;
+    };
+
     const tokenRe = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+|(?<![@\w])www\.[^\s<>"']+)/gi;
     let out = '';
     let lastIndex = 0;
     let match;
 
     while ((match = tokenRe.exec(text)) !== null) {
-      if (match.index > lastIndex) {
-        out += escapeHtml(text.slice(lastIndex, match.index));
-      }
-
+      if (match.index > lastIndex) out += esc(text.slice(lastIndex, match.index));
       if (match[1] && match[2]) {
-        const label = match[1].trim();
         const href = match[2].trim();
-        out += `<a class="inline-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(
+        out += `<a ${linkAttrs} href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(
           href
-        )}">${escapeHtml(label)}</a>`;
+        )}">${escapeHtml(match[1].trim())}</a>`;
       } else {
         const { url, suffix } = trimTrailingUrlPunct(match[0]);
         if (url.length > 4) {
           const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-          const label = shortenUrl(href);
-          out += `<a class="inline-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(
+          out += `<a ${linkAttrs} href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(
             href
-          )}">${escapeHtml(label)}</a>${escapeHtml(suffix)}`;
+          )}">${escapeHtml(shortenUrl(href))}</a>${esc(suffix)}`;
         } else {
-          out += escapeHtml(match[0]);
+          out += esc(match[0]);
         }
       }
       lastIndex = tokenRe.lastIndex;
     }
 
-    if (lastIndex < text.length) {
-      out += escapeHtml(text.slice(lastIndex));
-    }
-    return out;
+    return out + (lastIndex < text.length ? esc(text.slice(lastIndex)) : '');
   }
 
   function toISODate(date) {
-    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
-      return date.trim();
-    }
+    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) return date.trim();
     const d = date ? new Date(date) : new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
   function parseISODate(iso) {
@@ -195,37 +155,24 @@
   function getISOWeekInfo(date) {
     const d = new Date(date ? date.getTime() : Date.now());
     d.setHours(0, 0, 0, 0);
-    // Thursday in current week decides the year.
     d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
     const week1 = new Date(d.getFullYear(), 0, 4);
-    const weekNum =
-      1 +
-      Math.round(
-        ((d.getTime() - week1.getTime()) / 86400000 -
-          3 +
-          ((week1.getDay() + 6) % 7)) /
-          7
-      );
+    const week = 1 + Math.round(((d - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
     const year = d.getFullYear();
-    return {
-      year,
-      week: weekNum,
-      key: `${year}-W${String(weekNum).padStart(2, '0')}`,
-      parity: weekNum % 2
-    };
+    return { year, week, key: `${year}-W${String(week).padStart(2, '0')}`, parity: week % 2 };
   }
 
-  function formatShortDate(iso) {
-    const d = parseISODate(iso);
-    if (!d) return '';
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  function fmtDate(input, opts, fallback) {
+    const d = typeof input === 'string' ? parseISODate(input) : new Date(input || Date.now());
+    return d && !isNaN(d.getTime()) ? d.toLocaleDateString(undefined, opts) : fallback || '';
   }
 
-  function formatDayShort(iso) {
-    const d = parseISODate(iso);
-    if (!d) return '';
-    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  }
+  const formatShortDate = (iso) => fmtDate(iso, { month: 'short', day: 'numeric' });
+  const formatShortDateWithYear = (iso) => fmtDate(iso, { month: 'short', day: 'numeric', year: 'numeric' });
+  const formatDayShort = (iso) => fmtDate(iso, { weekday: 'short', month: 'short', day: 'numeric' });
+  const formatFullDate = (date) => fmtDate(date || new Date(), { weekday: 'long', month: 'short', day: 'numeric' });
+  const formatLongDate = (date) =>
+    date ? fmtDate(date, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }, String(date)) : 'Undated';
 
   function formatStandupDayLabel(iso, todayISO) {
     if (!iso) return 'Today';
@@ -233,41 +180,30 @@
     if (iso === refToday) return 'Today';
     const tomorrowISO = toISODate(addDays(parseISODate(refToday) || new Date(), 1));
     if (iso === tomorrowISO) return `Tomorrow · ${formatDayShort(iso)}`;
-    if (iso < refToday) return `Carried from ${formatDayShort(iso)}`;
-    return formatDayShort(iso);
+    return iso < refToday ? `Carried from ${formatDayShort(iso)}` : formatDayShort(iso);
   }
 
-  function formatFullDate(date) {
-    const d = typeof date === 'string' ? parseISODate(date) : new Date(date || Date.now());
-    if (!d) return '';
-    return d.toLocaleDateString(undefined, {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric'
-    });
+  function diffDaysFromToday(iso) {
+    const d = parseISODate(iso);
+    if (!d) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.floor((today - d) / 86400000);
   }
 
   function weeksAgoLabel(iso) {
-    const d = parseISODate(iso);
-    if (!d) return '';
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const diffDays = Math.floor((today.getTime() - d.getTime()) / 86400000);
-    if (diffDays <= 0) return 'Today';
-    if (diffDays === 1) return 'Yesterday';
-    if (diffDays < 7) return `${diffDays}d ago`;
-    const wks = Math.floor(diffDays / 7);
-    if (wks === 1) return '1 wk ago';
-    return `${wks} wks ago`;
+    const diff = diffDaysFromToday(iso);
+    if (diff == null) return '';
+    if (diff <= 0) return 'Today';
+    if (diff === 1) return 'Yesterday';
+    if (diff < 7) return `${diff}d ago`;
+    const wks = Math.floor(diff / 7);
+    return wks === 1 ? '1 wk ago' : `${wks} wks ago`;
   }
 
   function getAgeWeeks(iso) {
-    const d = parseISODate(iso);
-    if (!d) return 0;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const diffDays = Math.floor((today.getTime() - d.getTime()) / 86400000);
-    return Math.max(0, Math.floor(diffDays / 7));
+    const diff = diffDaysFromToday(iso);
+    return diff == null ? 0 : Math.max(0, Math.floor(diff / 7));
   }
 
   function isFromPriorWeek(iso) {
@@ -279,38 +215,25 @@
   }
 
   function initials(name) {
-    if (!name) return '?';
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-
-  function getPalette(index) {
-    const i = Math.abs(Number(index) || 0) % AVATAR_PALETTES.length;
-    return AVATAR_PALETTES[i];
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
   function completionKey(item, reportId, weekKey) {
-    if (item.cadence === 'once') {
-      return `${item.id}::${reportId}::once`;
-    }
-    return `${item.id}::${reportId}::${weekKey}`;
+    return `${item.id}::${reportId}::${item.cadence === 'once' ? 'once' : weekKey}`;
   }
 
   function isCadenceDueInWeek(item, weekInfo) {
     if (!item.active || item.archived) return false;
-    if (item.cadence === 'weekly' || item.cadence === 'once') return true;
-    if (item.cadence === 'biweekly') {
-      return (item.biweeklyParity ?? 0) === weekInfo.parity;
-    }
-    return true;
+    return item.cadence !== 'biweekly' || (item.biweeklyParity ?? 0) === weekInfo.parity;
   }
 
   function getTargetReports(item, reports) {
-    const activeReports = reports.filter((r) => !r.archived);
-    if (item.scope === 'team') return activeReports;
+    const active = reports.filter((r) => !r.archived);
+    if (item.scope === 'team') return active;
     const set = new Set(item.targetReportIds || []);
-    return activeReports.filter((r) => set.has(r.id));
+    return active.filter((r) => set.has(r.id));
   }
 
   function copyText(text) {
@@ -321,8 +244,7 @@
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
+        ta.style.cssText = 'position:fixed;opacity:0;';
         document.body.appendChild(ta);
         ta.select();
         document.execCommand('copy');
@@ -332,6 +254,17 @@
         reject(err);
       }
     });
+  }
+
+  function downloadBlob(content, filename, mimeType) {
+    const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   window.Cadence.Utils = {
@@ -345,17 +278,19 @@
     addDays,
     getISOWeekInfo,
     formatShortDate,
+    formatShortDateWithYear,
     formatDayShort,
     formatStandupDayLabel,
     formatFullDate,
+    formatLongDate,
     weeksAgoLabel,
     getAgeWeeks,
     isFromPriorWeek,
     initials,
-    getPalette,
     completionKey,
     isCadenceDueInWeek,
     getTargetReports,
-    copyText
+    copyText,
+    downloadBlob
   };
 })();
